@@ -1,6 +1,7 @@
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { env } from './config/env';
+import authRoutes from './modules/auth/auth.routes';
 
 const app = express();
 
@@ -19,6 +20,8 @@ app.get('/', (_req: Request, res: Response) => {
     message: 'PixelMart server is running',
   });
 });
+
+app.use('/api/v1/auth', authRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
