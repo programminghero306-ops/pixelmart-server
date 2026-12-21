@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import app from './app';
 import { env } from './config/env';
 
+const stripePrefix = env.stripeSecretKey ? env.stripeSecretKey.slice(0, 7) : 'not set';
+console.log(`STRIPE_SECRET_KEY: ${env.stripeSecretKey ? 'set' : 'not set'} | prefix: ${stripePrefix}`);
+
 const server = app.listen(env.port, () => {
   console.log(`PixelMart server running on port ${env.port}`);
 });
