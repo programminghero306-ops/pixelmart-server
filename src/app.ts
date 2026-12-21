@@ -14,6 +14,11 @@ import orderRoutes from './modules/order/order.routes';
 import adminOrderRoutes from './modules/order/order.admin.routes';
 import downloadRoutes from './modules/order/download.routes';
 import adminPaymentRoutes from './modules/payment/payment.admin.routes';
+import adminUserRoutes from './modules/user/user.admin.routes';
+import adminStatsRoutes from './modules/stats/stats.admin.routes';
+import sellerStatsRoutes from './modules/stats/stats.seller.routes';
+import buyerStatsRoutes from './modules/stats/stats.buyer.routes';
+import creatorRoutes from './modules/creator/creator.routes';
 
 const app = express();
 
@@ -45,6 +50,11 @@ app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/admin/orders', adminOrderRoutes);
 app.use('/api/v1/downloads', downloadRoutes);
 app.use('/api/v1/admin/payments', adminPaymentRoutes);
+app.use('/api/v1/admin/users', adminUserRoutes);
+app.use('/api/v1/admin/stats', adminStatsRoutes);
+app.use('/api/v1/seller/stats', sellerStatsRoutes);
+app.use('/api/v1/buyer/stats', buyerStatsRoutes);
+app.use('/api/v1/creators', creatorRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
