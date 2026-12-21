@@ -17,6 +17,7 @@ Fill in `.env`:
 | `PORT` | Port the API listens on (default `5000`) |
 | `DATABASE_URL` | MongoDB connection string |
 | `CLIENT_URL` | Origin of the PixelMart client, used for CORS and JWT verification |
+| `STRIPE_SECRET_KEY` | Stripe secret key in test mode (`sk_test_...`) for Checkout Sessions |
 
 Run:
 
@@ -129,6 +130,23 @@ Returns the authenticated user derived from the token:
   }
 }
 ```
+
+## Payments (Stripe test mode)
+
+`POST /api/v1/orders/checkout` loads approved products from MongoDB, computes `subtotal`,
+`discount`, and `totalAmount` on the server, creates an order with `paymentStatus: pending` and a
+unique transaction id, then creates a Stripe Checkout Session. The session id becomes the order's
+`transactionId`; the API returns the hosted `url`. Redirect URLs are built from `CLIENT_URL`:
+
+```
+{CLIENT_URL}/payment-success?transactionId=...
+{CLIENT_URL}/payment-cancelled?transactionId=...
+```
+
+`GET /api/v1/orders/verify/:transactionId` retrieves the Stripe Checkout Session, requires
+`payment_status === "paid"`, atomically marks the order `paid`/`completed`, upserts a Payment
+record with `validatedAt`, and increments each product's `totalSales`. Re-verifying the same
+transaction is idempotent and never double-counts sales.
 
 ## Modules
 

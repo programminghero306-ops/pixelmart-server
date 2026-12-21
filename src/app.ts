@@ -10,6 +10,10 @@ import reviewRoutes from './modules/review/review.routes';
 import adminReviewRoutes from './modules/review/review.admin.routes';
 import sellerRoutes from './modules/seller/seller.routes';
 import adminSellerRoutes from './modules/seller/seller.admin.routes';
+import orderRoutes from './modules/order/order.routes';
+import adminOrderRoutes from './modules/order/order.admin.routes';
+import downloadRoutes from './modules/order/download.routes';
+import adminPaymentRoutes from './modules/payment/payment.admin.routes';
 
 const app = express();
 
@@ -37,6 +41,10 @@ app.use('/api/v1/reviews', reviewRoutes);
 app.use('/api/v1/admin/reviews', adminReviewRoutes);
 app.use('/api/v1/seller', sellerRoutes);
 app.use('/api/v1/admin/seller-applications', adminSellerRoutes);
+app.use('/api/v1/orders', orderRoutes);
+app.use('/api/v1/admin/orders', adminOrderRoutes);
+app.use('/api/v1/downloads', downloadRoutes);
+app.use('/api/v1/admin/payments', adminPaymentRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
