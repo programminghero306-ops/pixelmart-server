@@ -482,10 +482,12 @@ async function seed(): Promise<void> {
       slug: { $in: CATEGORIES.map((c) => c.slug) },
     });
     const totalProducts = await Product.countDocuments({ slug: { $in: productSlugs }, status: 'approved' });
+    const totalUsers = await User.countDocuments();
+    const adminCount = await User.countDocuments({ role: 'admin' });
 
     console.log(`Categories: ${categoriesInserted} inserted, ${totalCategories} total`);
-    console.log(`Approved products: ${productsInserted} inserted, ${totalProducts} total`);
-    console.log(`Demo users: ${usersInserted} inserted, ${USERS.length} total (1 admin, 3 sellers, 1 buyer)`);
+    console.log(`Approved products: ${productsInserted} inserted, ${totalProducts} total approved products`);
+    console.log(`Demo users: ${usersInserted} inserted, ${totalUsers} total users (${adminCount} admin)`);
     console.log(`Demo seller ids: ${SELLERS.join(', ')}`);
     console.log('Seed complete.');
   } finally {
