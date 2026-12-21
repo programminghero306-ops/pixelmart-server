@@ -18,6 +18,8 @@ Fill in `.env`:
 | `DATABASE_URL` | MongoDB connection string |
 | `CLIENT_URL` | Origin of the PixelMart client, used for CORS and JWT verification |
 | `STRIPE_SECRET_KEY` | Stripe secret key in test mode (`sk_test_...`) for Checkout Sessions |
+| `GEMINI_API_KEY` | Google Gemini API key for AI recommendations (server-side only; never sent to clients) |
+| `GEMINI_MODEL` | Gemini model id (default `gemini-3.5-flash-lite`) |
 
 Run:
 
@@ -148,6 +150,26 @@ unique transaction id, then creates a Stripe Checkout Session. The session id be
 record with `validatedAt`, and increments each product's `totalSales`. Re-verifying the same
 transaction is idempotent and never double-counts sales.
 
+## AI recommendations
+
+```
+POST /api/v1/ai/recommend
+Content-Type: application/json
+
+{ "query": "I need a dark portfolio template for a photographer" }
+```
+
+Public but rate limited (10 requests per minute per IP). The server loads up to 30 approved
+products with only public fields (`name`, `category`, `shortDescription`, `tags`, `price`,
+`averageRating`) and asks Gemini for JSON with at most 6 `{ productId, reason }` picks plus a
+short `message`. Returned ids are validated against the loaded products, and the response
+attaches full public product card data. `fileKey` is never included, and the API key stays on the
+server.
+
+If the key is missing, Gemini fails, or the result is empty, the endpoint gracefully falls back
+to the best-selling approved products with a message that AI is unavailable. Responses include
+`source: "ai" | "fallback"` so clients can tell which path was used.
+
 ## Modules
 
 Model files currently live in `src/modules/<module>/<module>.model.ts`:
@@ -157,5 +179,8 @@ Model files currently live in `src/modules/<module>/<module>.model.ts`:
 - `order`
 - `payment`
 - `review`
+- `user`
 
-There is no `users` collection in this API; Better Auth manages users on the client side.
+Better Auth manages authentication on the client; this API keeps a minimal `user` collection for
+admin user management and dashboard aggregation. Identity and role are still taken only from the
+verified JWT.

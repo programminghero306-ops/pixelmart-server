@@ -19,6 +19,7 @@ import adminStatsRoutes from './modules/stats/stats.admin.routes';
 import sellerStatsRoutes from './modules/stats/stats.seller.routes';
 import buyerStatsRoutes from './modules/stats/stats.buyer.routes';
 import creatorRoutes from './modules/creator/creator.routes';
+import aiRoutes from './modules/ai/ai.routes';
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use('/api/v1/admin/stats', adminStatsRoutes);
 app.use('/api/v1/seller/stats', sellerStatsRoutes);
 app.use('/api/v1/buyer/stats', buyerStatsRoutes);
 app.use('/api/v1/creators', creatorRoutes);
+app.use('/api/v1/ai', aiRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
