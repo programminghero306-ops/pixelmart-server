@@ -1,7 +1,11 @@
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { env } from './config/env';
+import { AppError } from './utils';
 import authRoutes from './modules/auth/auth.routes';
+import categoryRoutes from './modules/category/category.routes';
+import productRoutes from './modules/product/product.routes';
+import adminProductRoutes from './modules/product/product.admin.routes';
 
 const app = express();
 
@@ -22,6 +26,9 @@ app.get('/', (_req: Request, res: Response) => {
 });
 
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/categories', categoryRoutes);
+app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/admin/products', adminProductRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
@@ -31,12 +38,17 @@ app.use((_req: Request, res: Response) => {
 });
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
+  const statusCode = err instanceof AppError ? err.statusCode : 500;
+  const message = err instanceof AppError ? err.message : 'Internal server error';
 
-  res.status(500).json({
+  if (statusCode >= 500) {
+    console.error(err);
+  }
+
+  res.status(statusCode).json({
     success: false,
-    message: 'Internal server error',
-    ...(env.nodeEnv === 'development' ? { error: err.message } : {}),
+    message,
+    ...(env.nodeEnv === 'development' && !(err instanceof AppError) ? { error: err.message } : {}),
   });
 });
 
