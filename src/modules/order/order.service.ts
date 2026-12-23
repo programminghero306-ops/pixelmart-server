@@ -249,20 +249,22 @@ export async function getOrderById(
   return order;
 }
 
-export async function getDownloadForProduct(productId: string, buyerId: string) {
+export async function getDownloadForProduct(productId: string, buyer: { id: string; email: string }) {
   const productObjectId = toObjectId(productId, 'product id');
 
-  const hasPaidOrder = await Order.exists({
-    buyerId,
+  const paidOrder = await Order.findOne({
+    buyerId: buyer.id,
     paymentStatus: 'paid',
     'items.productId': productObjectId,
-  });
+  })
+    .sort({ updatedAt: 1 })
+    .select('updatedAt createdAt');
 
-  if (!hasPaidOrder) {
+  if (!paidOrder) {
     throw new AppError(403, 'You can only download products you have purchased');
   }
 
-  const product = await Product.findById(productObjectId).select('+fileKey name fileType');
+  const product = await Product.findById(productObjectId).select('+fileKey name slug fileType');
   if (!product) {
     throw new AppError(404, 'Product not found');
   }
@@ -273,10 +275,13 @@ export async function getDownloadForProduct(productId: string, buyerId: string) 
   }
 
   return {
-    productId: product._id,
+    productId: String(product._id),
     name: product.name,
-    fileType: product.fileType,
-    downloadUrl: fileKey,
+    slug: (product as unknown as { slug?: string }).slug || '',
+    fileType: product.fileType || 'txt',
+    fileKey,
+    buyerEmail: buyer.email,
+    purchasedAt: paidOrder.updatedAt || paidOrder.createdAt,
   };
 }
 
