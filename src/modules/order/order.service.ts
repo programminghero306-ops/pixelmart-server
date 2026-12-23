@@ -6,6 +6,8 @@ import { AppError } from '../../utils';
 import { Product } from '../product/product.model';
 import { Payment } from '../payment/payment.model';
 import { User } from '../user/user.model';
+import { getUserUsedCoupons, markCouponUsedForUser } from '../user/user.service';
+import { HIDDEN_COUPON_CODE, HIDDEN_COUPON_DISCOUNT_PERCENT, normalizeCouponCode } from './coupon';
 import { Order, type IOrderItem } from './order.model';
 
 function toObjectId(value: string, fieldName: string): Types.ObjectId {
@@ -27,7 +29,24 @@ function normalizeIds(input: unknown): string[] {
   return [...new Set(input.filter((v): v is string => typeof v === 'string' && v.trim().length > 0))];
 }
 
-export async function createCheckoutSession(buyerId: string, body: { productIds?: unknown }) {
+export async function validateCoupon(buyerId: string, rawCode: unknown) {
+  const code = normalizeCouponCode(rawCode);
+  if (!code || code !== HIDDEN_COUPON_CODE) {
+    throw new AppError(400, 'Invalid coupon code');
+  }
+
+  const usedCodes = await getUserUsedCoupons(buyerId);
+  if (usedCodes.includes(code)) {
+    throw new AppError(400, 'Coupon already used');
+  }
+
+  return { valid: true, discountPercent: HIDDEN_COUPON_DISCOUNT_PERCENT };
+}
+
+export async function createCheckoutSession(
+  buyerId: string,
+  body: { productIds?: unknown; couponCode?: unknown },
+) {
   const productIds = normalizeIds(body.productIds);
   if (productIds.length === 0) {
     throw new AppError(400, 'productIds must be a non-empty array');
@@ -65,8 +84,31 @@ export async function createCheckoutSession(buyerId: string, body: { productIds?
     const product = productMap.get(String(item.productId));
     return sum + (product?.regularPrice ?? item.price) * item.quantity;
   }, 0);
-  const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const discount = Number((subtotal - totalAmount).toFixed(2));
+  const productTotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  // Re-validate server-side; a coupon can only be applied once per user.
+  const rawCoupon = normalizeCouponCode(body.couponCode);
+  let couponCode: string | undefined;
+  let discountPercent = 0;
+  if (rawCoupon) {
+    const validated = await validateCoupon(buyerId, rawCoupon);
+    couponCode = HIDDEN_COUPON_CODE;
+    discountPercent = validated.discountPercent;
+  }
+
+  const discountedItems = items.map((item) => ({
+    ...item,
+    price: couponCode
+      ? Number((item.price * (1 - discountPercent / 100)).toFixed(2))
+      : item.price,
+  }));
+  const totalAmount = Number(
+    discountedItems.reduce((sum, item) => sum + item.price * item.quantity, 0).toFixed(2),
+  );
+  const discountAmount = couponCode
+    ? Number((productTotal - totalAmount).toFixed(2))
+    : 0;
+  const discount = Number((subtotal - productTotal + discountAmount).toFixed(2));
 
   if (totalAmount <= 0) {
     throw new AppError(400, 'Order total must be greater than zero');
@@ -79,6 +121,8 @@ export async function createCheckoutSession(buyerId: string, body: { productIds?
     items,
     subtotal,
     discount,
+    discountAmount,
+    couponCode,
     totalAmount,
     paymentStatus: 'pending',
     orderStatus: 'pending',
@@ -90,7 +134,7 @@ export async function createCheckoutSession(buyerId: string, body: { productIds?
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       client_reference_id: String(order._id),
-      line_items: items.map((item) => ({
+      line_items: discountedItems.map((item) => ({
         quantity: item.quantity,
         price_data: {
           currency: 'usd',
@@ -123,6 +167,7 @@ export async function createCheckoutSession(buyerId: string, body: { productIds?
       order,
       subtotal,
       discount,
+      discountAmount,
       totalAmount,
     };
   } catch (error) {
@@ -204,6 +249,11 @@ export async function verifyCheckoutSession(transactionId: string, buyerId: stri
     await Product.findByIdAndUpdate(item.productId, {
       $inc: { totalSales: item.quantity },
     });
+  }
+
+  // Redeem the hidden coupon only after payment is successfully verified.
+  if (claimedOrder.couponCode) {
+    await markCouponUsedForUser(claimedOrder.buyerId, claimedOrder.couponCode);
   }
 
   return {

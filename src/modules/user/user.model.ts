@@ -20,6 +20,7 @@ export interface IUser {
   status?: UserStatus;
   sellerApplication?: ISellerApplication;
   wishlist?: string[];
+  usedCouponCodes?: string[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -50,6 +51,7 @@ const userSchema = new Schema<IUser, UserModel>(
     status: { type: String, enum: ['active', 'blocked'] },
     sellerApplication: { type: sellerApplicationSchema },
     wishlist: { type: [String], default: undefined },
+    usedCouponCodes: { type: [String], default: undefined },
   },
   {
     // Better Auth owns this collection; keep schema minimal and non-destructive.

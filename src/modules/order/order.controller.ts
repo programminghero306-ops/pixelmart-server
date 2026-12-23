@@ -7,6 +7,12 @@ function getAuthUser(req: { user?: { id: string; role: string } }) {
   return req.user;
 }
 
+export const validateCoupon = catchAsync(async (req, res) => {
+  const user = getAuthUser(req);
+  const data = await orderService.validateCoupon(user.id, req.body?.couponCode);
+  sendResponse(res, { data });
+});
+
 export const checkout = catchAsync(async (req, res) => {
   const user = getAuthUser(req);
   const data = await orderService.createCheckoutSession(user.id, req.body);

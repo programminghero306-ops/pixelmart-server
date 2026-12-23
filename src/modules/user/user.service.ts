@@ -194,3 +194,19 @@ export async function toggleUserWishlist(id: string, productId: string) {
   const wishlist = normalizeWishlist(updated.wishlist);
   return { wishlist, wishlisted: wishlist.includes(productId) };
 }
+
+export async function getUserUsedCoupons(id: string): Promise<string[]> {
+  const user = await User.findOne(userFilter(id)).select('usedCouponCodes').lean();
+  const codes = (user as { usedCouponCodes?: unknown } | null)?.usedCouponCodes;
+  if (!Array.isArray(codes)) return [];
+  return Array.from(new Set(codes.filter((code): code is string => typeof code === 'string' && code.trim().length > 0)));
+}
+
+export async function markCouponUsedForUser(id: string, code: string): Promise<boolean> {
+  const updated = await User.findOneAndUpdate(
+    { ...userFilter(id), usedCouponCodes: { $ne: code } },
+    { $addToSet: { usedCouponCodes: code } },
+    { returnDocument: 'after' },
+  );
+  return Boolean(updated);
+}

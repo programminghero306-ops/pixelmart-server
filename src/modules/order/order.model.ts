@@ -20,6 +20,8 @@ export interface IOrder {
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   transactionId?: string;
+  couponCode?: string;
+  discountAmount?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -55,8 +57,19 @@ const orderSchema = new Schema<IOrder, OrderModel>(
       required: true,
     },
     transactionId: { type: String },
+    couponCode: { type: String },
+    discountAmount: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
+
+// Never leak the hidden coupon code in any serialized order response.
+orderSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    const record = ret as unknown as Record<string, unknown>;
+    delete record.couponCode;
+    return record;
+  },
+});
 
 export const Order = model<IOrder, OrderModel>('Order', orderSchema);

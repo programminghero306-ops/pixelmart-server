@@ -4,6 +4,7 @@ import * as orderController from './order.controller';
 
 const router = Router();
 
+router.post('/validate-coupon', verifyToken, orderController.validateCoupon);
 router.post('/checkout', verifyToken, verifyBuyer, orderController.checkout);
 router.get('/verify/:transactionId', verifyToken, verifyBuyer, orderController.verifyPayment);
 router.get('/my', verifyToken, verifyBuyer, orderController.getMyOrders);
