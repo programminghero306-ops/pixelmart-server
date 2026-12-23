@@ -21,7 +21,8 @@ declare global {
   }
 }
 
-const jwks = createRemoteJWKSet(new URL('/api/auth/jwks', env.clientUrl));
+const jwksUrl = process.env.JWKS_URL || new URL('/api/auth/jwks', process.env.BETTER_AUTH_URL || env.clientUrl).toString();
+const jwks = createRemoteJWKSet(new URL(jwksUrl));
 
 function sendError(res: Response, status: number, message: string): void {
   res.status(status).json({ success: false, message });
@@ -36,7 +37,9 @@ function isUserStatus(value: unknown): value is UserStatus {
 }
 
 function getTokenErrorMessage(error: unknown): string {
-  const code = (error as { code?: string } | null)?.code;
+  const err = error as { code?: string; name?: string; message?: string } | null;
+  const code = err?.code;
+  const name = err?.name;
 
   switch (code) {
     case 'ERR_JWT_EXPIRED':
@@ -47,7 +50,13 @@ function getTokenErrorMessage(error: unknown): string {
       return 'No matching JWKS key was found for this token';
     case 'ERR_JWT_CLAIM_VALIDATION_FAILED':
       return 'Token claims are invalid';
+    case 'ERR_JWKS_TIMEOUT':
+    case 'ERR_JWKS_MULTIPLE_MATCHING_KEYS':
+      return 'Unable to verify token with JWKS';
     default:
+      if (name === 'JWKSInvalid' || name === 'JWKSTimeout' || name === 'JOSEError') {
+        return 'Unable to verify token (JWKS fetch/verification failed)';
+      }
       return 'Token is invalid';
   }
 }

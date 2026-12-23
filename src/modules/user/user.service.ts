@@ -147,3 +147,50 @@ export async function setUserStatus(id: string, status: UserStatus) {
 
   return toUserView(updated);
 }
+
+function normalizeWishlist(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(value.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)));
+}
+
+export async function getUserWishlist(id: string): Promise<string[]> {
+  const user = await User.findOne(userFilter(id)).select('wishlist').lean();
+  return normalizeWishlist((user as { wishlist?: unknown } | null)?.wishlist);
+}
+
+export async function toggleUserWishlist(id: string, productId: string) {
+  if (!productId || !Types.ObjectId.isValid(productId)) {
+    throw new AppError(400, 'A valid productId is required');
+  }
+
+  const updated = await User.findOneAndUpdate(
+    userFilter(id),
+    [
+      {
+        $set: {
+          wishlist: {
+            $cond: [
+              { $in: [productId, { $ifNull: ['$wishlist', []] }] },
+              {
+                $filter: {
+                  input: { $ifNull: ['$wishlist', []] },
+                  as: 'entry',
+                  cond: { $ne: ['$$entry', productId] },
+                },
+              },
+              { $concatArrays: [{ $ifNull: ['$wishlist', []] }, [productId]] },
+            ],
+          },
+        },
+      },
+    ],
+    { returnDocument: 'after', updatePipeline: true },
+  );
+
+  if (!updated) {
+    throw new AppError(404, 'User not found');
+  }
+
+  const wishlist = normalizeWishlist(updated.wishlist);
+  return { wishlist, wishlisted: wishlist.includes(productId) };
+}
